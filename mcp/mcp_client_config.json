@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "apify-manganese-actors": {
+      "url": "https://mcp.apify.com?actors=manganese/multi-ats-hiring-signals,manganese/rag-document-table-parser,manganese/fmcsa-carrier-safety-triggers",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  }
+}

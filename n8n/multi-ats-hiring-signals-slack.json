@@ -1,0 +1,168 @@
+{
+  "name": "Weekly Multi-ATS Hiring Signals to Slack (Greenhouse + Ashby + Lever)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [1],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "b7c0e1a2-1111-4000-8000-000000000001",
+      "name": "Weekly Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor",
+        "actorId": "manganese~multi-ats-hiring-signals",
+        "customBody": "{\n  \"targets\": [\n    \"stripe.com\",\n    \"linear.app\",\n    \"greenhouse:figma\",\n    \"lever:ro\"\n  ],\n  \"keywords\": [\"SOC 2\", \"RevOps\", \"AI Engineer\", \"Security\"],\n  \"excludeKeywords\": [\"intern\"],\n  \"onlyNew\": true,\n  \"stateStoreName\": \"my-target-accounts-ats-state\",\n  \"maxJobsPerBoard\": 50,\n  \"includeDescription\": false\n}",
+        "waitForFinish": 120
+      },
+      "id": "b7c0e1a2-1111-4000-8000-000000000002",
+      "name": "Run Multi-ATS Hiring Signals (Apify)",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [480, 300],
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Datasets",
+        "operation": "Get items",
+        "datasetId": "={{ $json.defaultDatasetId }}"
+      },
+      "id": "b7c0e1a2-1111-4000-8000-000000000003",
+      "name": "Get New Job Signals Dataset",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [740, 300],
+      "credentials": {
+        "apifyApi": {
+          "id": "REPLACE_WITH_APIFY_CREDENTIAL_ID",
+          "name": "Apify API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.jobId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "b7c0e1a2-1111-4000-8000-000000000004",
+      "name": "Only Non-Empty Signals",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [980, 300]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#buying-signals"
+        },
+        "text": "=*New Hiring Signal:* {{ $json.company }} ({{ $json.ats }})\n*Role:* <{{ $json.jobUrl }}|{{ $json.title }}>\n*Department:* {{ $json.department || 'N/A' }} | *Location:* {{ $json.location || 'N/A' }}{{ $json.isRemote ? ' (Remote)' : '' }}\n*Compensation:* {{ $json.compensation || 'Not disclosed' }}\n*Matched Keywords:* {{ ($json.matchedKeywords || []).join(', ') || 'All roles' }}\n*Published:* {{ $json.publishedAt || 'N/A' }}"
+      },
+      "id": "b7c0e1a2-1111-4000-8000-000000000005",
+      "name": "Send Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1240, 280],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_SLACK_CREDENTIAL_ID",
+          "name": "Slack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Multi-ATS Hiring Signals (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Multi-ATS Hiring Signals (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Get New Job Signals Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get New Job Signals Dataset": {
+      "main": [
+        [
+          {
+            "node": "Only Non-Empty Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Non-Empty Signals": {
+      "main": [
+        [
+          {
+            "node": "Send Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Monitors target accounts across Greenhouse, Ashby, and Lever v0 using onlyNew delta mode and posts newly matched hiring signals to Slack."
+  },
+  "tags": ["apify", "hiring-signals", "greenhouse", "ashby", "lever", "sales", "slack"]
+}
