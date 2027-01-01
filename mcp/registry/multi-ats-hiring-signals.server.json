@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.manganese-ds/multi-ats-hiring-signals",
+  "title": "Multi-ATS Hiring Signals & Job Board Diff",
+  "description": "Query and diff Greenhouse, Ashby, and Lever v0 public job boards in one compact JSON call.",
+  "version": "1.0.3",
+  "websiteUrl": "https://apify.com/manganese/multi-ats-hiring-signals",
+  "repository": {
+    "url": "https://github.com/manganese-ds/apify-b2b-mcp-examples",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/manganese-ds/apify-b2b-mcp-examples/main/assets/icons/icon_multi_ats.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.apify.com?actors=manganese/multi-ats-hiring-signals",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify Bearer token (Bearer apify_api_...); optional when authenticating via OAuth 2.1.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

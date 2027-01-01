@@ -1,6 +1,32 @@
 {
-  "name": "FMCSA Daily New DOT Carrier Alerts (TX/FL) -> Slack",
+  "name": "Daily FMCSA New USDOT Carrier Alerts with Inspection & Crash Counts to Slack",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily FMCSA New USDOT Carrier Alerts -> Slack\n\nChecks newly added active US motor carriers each morning via [`manganese/fmcsa-carrier-safety-triggers`](https://apify.com/manganese/fmcsa-carrier-safety-triggers), joining official FMCSA Socrata tables (`az4n-8mr2`, `kjg3-diqy`, `fx4q-ay7w`, `aayw-vxb3`) with 24-month inspection, OOS, and crash counts (empirical counts, not CSA percentiles).\n\nRedacts personal contact PII by default (`includeContactPii: false`) and uses `onlyNew: true` Key-Value Store state to prevent repeat USDOT alerts. Billing has a **$0 start fee** and **$0.006** per matched trigger (**$0** on quiet days).",
+        "height": 290,
+        "width": 500,
+        "color": 4
+      },
+      "id": "fmcsa-sticky-overview",
+      "name": "Overview Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [200, -50]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Checklist\n\n1. Install the verified **`@apify/n8n-nodes-apify`** node and connect your **Apify API** and **Slack API** credentials.\n2. In **Run FMCSA Triggers Actor**, edit `states`, `minPowerUnits`, `maxPowerUnits`, `addedSinceDays`, and add an optional free `socrataAppToken` from `data.transportation.gov` for dedicated rate limits.\n3. **Seed baseline**: disable **Send Slack Alert** and run once manually so `stateStoreName` records existing USDOTs without posting old registrations.\n4. Re-enable **Send Slack Alert**, pick your target Slack channel (replacing `#carrier-alerts`), and turn on the schedule.",
+        "height": 290,
+        "width": 520,
+        "color": 5
+      },
+      "id": "fmcsa-sticky-setup",
+      "name": "Setup Checklist Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [740, -50]
+    },
     {
       "parameters": {
         "rule": {
@@ -16,25 +42,20 @@
       "name": "Daily 08:00 Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 300]
+      "position": [220, 320]
     },
     {
       "parameters": {
+        "resource": "Actors",
         "operation": "Run actor and get dataset",
-        "actorId": "manganese~fmcsa-carrier-safety-triggers",
-        "customBody": "={\n  \"mode\": \"triggers\",\n  \"states\": [\"TX\", \"FL\"],\n  \"minPowerUnits\": 2,\n  \"maxPowerUnits\": 20,\n  \"addedSinceDays\": 7,\n  \"includeSafetySummary\": true,\n  \"includeSmsInputCensus\": true,\n  \"includeContactPii\": false,\n  \"onlyNew\": true,\n  \"stateStoreName\": \"fmcsa-tx-fl-daily-alerts\",\n  \"maxItems\": 25\n}"
+        "actorId": "manganese/fmcsa-carrier-safety-triggers",
+        "customBody": "{\n  \"mode\": \"triggers\",\n  \"states\": [\"TX\", \"FL\"],\n  \"minPowerUnits\": 2,\n  \"maxPowerUnits\": 20,\n  \"addedSinceDays\": 7,\n  \"includeSafetySummary\": true,\n  \"includeSmsInputCensus\": true,\n  \"includeContactPii\": false,\n  \"onlyNew\": true,\n  \"stateStoreName\": \"fmcsa-tx-fl-daily-alerts\",\n  \"maxItems\": 25\n}"
       },
       "id": "apify-run-fmcsa",
       "name": "Run FMCSA Triggers Actor",
       "type": "@apify/n8n-nodes-apify.apify",
       "typeVersion": 1,
-      "position": [480, 300],
-      "credentials": {
-        "apifyApi": {
-          "id": "CONFIGURE_YOUR_APIFY_CREDENTIAL",
-          "name": "Apify API"
-        }
-      }
+      "position": [480, 320]
     },
     {
       "parameters": {
@@ -62,42 +83,66 @@
       "name": "Skip Empty Runs",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2,
-      "position": [720, 300]
+      "position": [740, 320]
     },
     {
       "parameters": {
-        "channel": "#carrier-alerts",
-        "text": "=*New DOT Carrier Detected*\n• *{{ $json.legalName }}* (USDOT `{{ $json.dotNumber }}`{{ $json.docketNumber ? ' / ' + $json.docketNumber : '' }})\n• Location: {{ $json.phyCity }}, {{ $json.phyState }} {{ $json.phyZip }}\n• Fleet: {{ $json.powerUnits }} power units / {{ $json.totalDrivers ?? 'n/a' }} drivers | Hazmat: {{ $json.hazmatFlag ? 'Yes' : 'No' }}\n• Added: {{ $json.addDate ?? 'n/a' }} | Inspections (24m): {{ $json.safetySummary?.inspectionsTotal ?? 0 }} (OOS: {{ $json.safetySummary?.totalOos ?? 0 }}) | Crashes (24m): {{ $json.safetySummary?.crashesTotal ?? 0 }}",
-        "otherOptions": {}
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#carrier-alerts"
+        },
+        "text": "=*New DOT Carrier Detected*\n• *{{ $json.legalName }}* (USDOT `{{ $json.dotNumber }}`{{ $json.docketNumber ? ' / ' + $json.docketNumber : '' }})\n• Location: {{ $json.phyCity }}, {{ $json.phyState }} {{ $json.phyZip }}\n• Fleet: {{ $json.powerUnits }} power units / {{ $json.totalDrivers ?? 'n/a' }} drivers | Hazmat: {{ $json.hazmatFlag ? 'Yes' : 'No' }}\n• Added: {{ $json.addDate ?? 'n/a' }} | Inspections (24m): {{ $json.safetySummary?.inspectionsTotal ?? 0 }} (OOS: {{ $json.safetySummary?.totalOos ?? 0 }}) | Crashes (24m): {{ $json.safetySummary?.crashesTotal ?? 0 }}"
       },
       "id": "slack-post-alert",
       "name": "Send Slack Alert",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
-      "position": [960, 300],
-      "credentials": {
-        "slackApi": {
-          "id": "CONFIGURE_YOUR_SLACK_CREDENTIAL",
-          "name": "Slack API"
-        }
-      }
+      "position": [1000, 320]
     }
   ],
   "connections": {
     "Daily 08:00 Trigger": {
-      "main": [[{ "node": "Run FMCSA Triggers Actor", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Run FMCSA Triggers Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Run FMCSA Triggers Actor": {
-      "main": [[{ "node": "Skip Empty Runs", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Skip Empty Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Skip Empty Runs": {
-      "main": [[{ "node": "Send Slack Alert", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
+  "active": false,
   "settings": {
     "executionOrder": "v1"
   },
   "meta": {
     "templateCredsSetupCompleted": false
-  }
+  },
+  "tags": []
 }

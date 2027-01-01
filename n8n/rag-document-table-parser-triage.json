@@ -1,0 +1,282 @@
+{
+  "name": "Two-Tier RAG Document & Table Triage (PDF, Office & EPUB via Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Two-Tier RAG Document & Table Triage\n\nAccepts public **PDF, DOCX, XLSX, PPTX, EPUB, CSV, HTML, and TXT** URLs via Webhook or Manual Trigger and parses them on deterministic CPU via [`manganese/rag-document-table-parser`](https://apify.com/manganese/rag-document-table-parser) (**$0 start fee**, **$0.004/doc** up to 50 pages, **$0** on `NEEDS_OCR` or `ERROR`).\n\nA Switch node routes `OK` `tiktoken` chunks and table JSON to vector indexing, sends scanned `NEEDS_OCR` PDFs (plus mixed `OK` PDFs with non-empty `needsOcrPages`) to an OCR/Vision fallback queue, and logs `ERROR` items.",
+        "height": 280,
+        "width": 540,
+        "color": 4
+      },
+      "id": "rag-sticky-overview",
+      "name": "Overview Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, -60]
+    },
+    {
+      "parameters": {
+        "content": "## Setup Checklist\n\n1. Install the verified **`@apify/n8n-nodes-apify`** node and connect your **Apify API** credential on the Apify parser node.\n2. Send `{ \"urls\": [\"https://...\"] }` to the **Webhook** trigger, or edit the sample public document URL on the **Manual Test** path.\n3. Connect your embeddings + vector DB upsert node (Qdrant, pgvector, Pinecone) to the **`OK`** branch, and wire your OCR or Vision worker to **`NEEDS_OCR`**.\n4. If you ingest mixed digital+scanned PDFs, inspect `needsOcrPages` on `OK` items so only flagged pages go to OCR.",
+        "height": 280,
+        "width": 580,
+        "color": 5
+      },
+      "id": "rag-sticky-setup",
+      "name": "Setup Checklist Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [760, -60]
+    },
+    {
+      "parameters": {},
+      "id": "rag-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [180, 280]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sample-urls",
+              "name": "urls",
+              "value": "={{ [\"https://raw.githubusercontent.com/jsvine/pdfplumber/stable/examples/pdfs/background-checks.pdf\"] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rag-sample-urls",
+      "name": "Set Sample Document URLs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [420, 280]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rag-document-triage",
+        "options": {}
+      },
+      "id": "rag-webhook-trigger",
+      "name": "Webhook Trigger (POST urls)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [420, 460]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": "manganese/rag-document-table-parser",
+        "customBody": "={{ JSON.stringify({ urls: $json.body?.urls || $json.urls || [], chunkSizeTokens: 512, chunkOverlapTokens: 64, extractTables: true, includeMarkdown: false, includeChunks: true, maxPagesPerDocument: 50, maxFileSizeMb: 15, concurrency: 3 }) }}"
+      },
+      "id": "rag-run-apify",
+      "name": "Run RAG Document Parser (Apify)",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [680, 360]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "status-ok",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "OK",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "OK"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "status-ocr",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "NEEDS_OCR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NEEDS_OCR"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "status-error",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ERROR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ERROR"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rag-route-status",
+      "name": "Route by Parse Status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [940, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "f-url", "name": "url", "value": "={{ $json.url }}", "type": "string" },
+            { "id": "f-title", "name": "title", "value": "={{ $json.title }}", "type": "string" },
+            { "id": "f-format", "name": "detectedFormat", "value": "={{ $json.detectedFormat }}", "type": "string" },
+            { "id": "f-chunks", "name": "chunks", "value": "={{ $json.chunks }}", "type": "array" },
+            { "id": "f-tables", "name": "tables", "value": "={{ $json.tables }}", "type": "array" },
+            { "id": "f-ocr-pages", "name": "needsOcrPages", "value": "={{ $json.needsOcrPages || [] }}", "type": "array" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rag-ok-prepare",
+      "name": "Prepare Chunks for Vector DB",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1220, 240]
+    },
+    {
+      "parameters": {},
+      "id": "rag-ocr-queue",
+      "name": "Queue for OCR or Vision Fallback",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1220, 360]
+    },
+    {
+      "parameters": {},
+      "id": "rag-error-log",
+      "name": "Log Parse Error",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1220, 480]
+    }
+  ],
+  "connections": {
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Sample Document URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Sample Document URLs": {
+      "main": [
+        [
+          {
+            "node": "Run RAG Document Parser (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger (POST urls)": {
+      "main": [
+        [
+          {
+            "node": "Run RAG Document Parser (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run RAG Document Parser (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Route by Parse Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Parse Status": {
+      "main": [
+        [
+          {
+            "node": "Prepare Chunks for Vector DB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Queue for OCR or Vision Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Parse Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

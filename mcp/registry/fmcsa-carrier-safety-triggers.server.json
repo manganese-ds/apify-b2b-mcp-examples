@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.manganese-ds/fmcsa-carrier-safety-triggers",
+  "title": "FMCSA Carrier Safety & New DOT Triggers",
+  "description": "Look up USDOT/MC motor carriers or track new FMCSA fleets joined with inspection & crash counts.",
+  "version": "1.0.2",
+  "websiteUrl": "https://apify.com/manganese/fmcsa-carrier-safety-triggers",
+  "repository": {
+    "url": "https://github.com/manganese-ds/apify-b2b-mcp-examples",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/manganese-ds/apify-b2b-mcp-examples/main/assets/icons/icon_fmcsa.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.apify.com?actors=manganese/fmcsa-carrier-safety-triggers",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify Bearer token (Bearer apify_api_...); optional when authenticating via OAuth 2.1.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

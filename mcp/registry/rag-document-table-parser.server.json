@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.manganese-ds/rag-document-table-parser",
+  "title": "Multi-Format Document & Table Parser for RAG",
+  "description": "Parse PDF, Office, and EPUB URLs into Markdown, table JSON, and tiktoken RAG chunks.",
+  "version": "1.0.3",
+  "websiteUrl": "https://apify.com/manganese/rag-document-table-parser",
+  "repository": {
+    "url": "https://github.com/manganese-ds/apify-b2b-mcp-examples",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/manganese-ds/apify-b2b-mcp-examples/main/assets/icons/icon_rag_doc_parser.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.apify.com?actors=manganese/rag-document-table-parser",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify Bearer token (Bearer apify_api_...); optional when authenticating via OAuth 2.1.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
